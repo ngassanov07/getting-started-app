@@ -29,3 +29,23 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+  deploy:
+    needs: build-and-publish-latest     # runs only after the image is published
+    runs-on: ubuntu-latest
+    concurrency:
+      group: production-deploy          # never run two deploys at once
+      cancel-in-progress: false
+    steps:
+      - name: Deploy over SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            set -e
+            cd ~/getting-started-app
+            git pull --ff-only
+            docker compose -f compose.prod.yaml pull app
+            docker compose -f compose.prod.yaml up -d
+            docker image prune -f
